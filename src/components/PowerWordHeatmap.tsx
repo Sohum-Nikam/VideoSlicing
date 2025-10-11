@@ -117,7 +117,7 @@ export default function PowerWordHeatmap({
           color: 'rgb(255, 255, 255)',
           font: {
             size: 12,
-            weight: '500'
+            weight: 'bold' as const
           }
         }
       },
@@ -127,7 +127,7 @@ export default function PowerWordHeatmap({
         color: 'rgb(255, 255, 255)',
         font: {
           size: 16,
-          weight: 'bold'
+          weight: 'bold' as const
         }
       },
       tooltip: {
@@ -182,7 +182,7 @@ export default function PowerWordHeatmap({
           color: 'rgb(255, 255, 255)',
           font: {
             size: 12,
-            weight: '500'
+            weight: 'bold' as const
           }
         },
         ticks: {
@@ -204,7 +204,7 @@ export default function PowerWordHeatmap({
           color: 'rgb(255, 255, 255)',
           font: {
             size: 12,
-            weight: '500'
+            weight: 'bold' as const
           }
         },
         ticks: {
@@ -230,7 +230,7 @@ export default function PowerWordHeatmap({
           color: 'rgb(255, 255, 255)',
           font: {
             size: 12,
-            weight: '500'
+            weight: 'bold' as const
           }
         },
         ticks: {

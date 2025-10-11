@@ -7,18 +7,22 @@ const openai = new OpenAI({
 
 export async function transcribeVideo(audioBuffer: Buffer): Promise<Caption[]> {
   try {
+    // Convert Buffer to Uint8Array for File constructor
+    const uint8Array = new Uint8Array(audioBuffer);
+    
     const transcription = await openai.audio.transcriptions.create({
-      file: new File([new Uint8Array(audioBuffer)], 'audio.mp3', { type: 'audio/mp3' }),
+      file: new File([uint8Array], 'audio.mp3', { type: 'audio/mp3' }),
       model: 'whisper-1',
       response_format: 'verbose_json',
       timestamp_granularities: ['segment'],
     });
 
-    return transcription.segments?.map(segment => ({
+    const segments = transcription.segments || [];
+    return segments.map(segment => ({
       text: segment.text,
       start: segment.start,
       end: segment.end,
-    })) || [];
+    }));
   } catch (error) {
     console.error('Transcription error:', error);
     throw new Error('Failed to transcribe video');

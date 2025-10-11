@@ -48,7 +48,7 @@ export class AdvancedFFmpegProcessor {
         resolve({
           duration: metadata.format.duration || 0,
           resolution: videoStream ? `${videoStream.width}x${videoStream.height}` : '1920x1080',
-          fps: videoStream ? eval(videoStream.r_frame_rate) : 30,
+          fps: videoStream && videoStream.r_frame_rate ? this.parseFrameRate(videoStream.r_frame_rate) : 30,
           bitrate: metadata.format.bit_rate || 0,
           codec: videoStream?.codec_name || 'unknown',
           hasAudio: !!audioStream,
@@ -132,7 +132,7 @@ export class AdvancedFFmpegProcessor {
 
       command
         .on('error', reject)
-        .on('end', resolve)
+        .on('end', () => resolve())
         .save(outputPath);
     });
   }
@@ -152,7 +152,7 @@ export class AdvancedFFmpegProcessor {
         .size(size)
         .outputOptions(['-q:v', quality.toString()])
         .on('error', reject)
-        .on('end', resolve)
+        .on('end', () => resolve())
         .save(outputPath);
     });
   }
@@ -255,7 +255,7 @@ export class AdvancedFFmpegProcessor {
           '-pix_fmt', 'yuv420p'
         ])
         .on('error', reject)
-        .on('end', resolve)
+        .on('end', () => resolve())
         .save(outputPath);
     });
   }
@@ -280,9 +280,25 @@ export class AdvancedFFmpegProcessor {
           '-y'
         ])
         .on('error', reject)
-        .on('end', resolve)
+        .on('end', () => resolve())
         .save(outputPath);
     });
+  }
+
+  private parseFrameRate(frameRate: string): number {
+    if (!frameRate) return 30;
+    
+    // Handle fractional frame rates like "30/1" or "24000/1001"
+    if (frameRate.includes('/')) {
+      const [numerator, denominator] = frameRate.split('/').map(Number);
+      if (!isNaN(numerator) && !isNaN(denominator) && denominator !== 0) {
+        return Math.round((numerator / denominator) * 100) / 100;
+      }
+    }
+    
+    // Handle decimal frame rates like "30.000"
+    const parsed = parseFloat(frameRate);
+    return isNaN(parsed) ? 30 : parsed;
   }
 }
 

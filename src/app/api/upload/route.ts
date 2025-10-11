@@ -2,6 +2,17 @@ import { NextRequest, NextResponse } from 'next/server';
 import { promises as fs } from 'fs';
 import path from 'path';
 import { v4 as uuidv4 } from 'uuid';
+import { exec } from 'child_process';
+import { promisify } from 'util';
+
+const execPromise = promisify(exec);
+
+interface VideoMetadata {
+  duration: number;
+  resolution: string;
+  fps: number;
+  bitrate: number;
+}
 
 export async function POST(request: NextRequest) {
   try {
@@ -22,11 +33,11 @@ export async function POST(request: NextRequest) {
       }, { status: 400 });
     }
 
-    // Validate file size (5GB max for ClipForge 2.0)
-    const maxSize = 5 * 1024 * 1024 * 1024; // 5GB
+    // Validate file size (2GB max)
+    const maxSize = 2 * 1024 * 1024 * 1024; // 2GB
     if (file.size > maxSize) {
       return NextResponse.json({ 
-        error: 'File too large. Maximum size is 5GB.' 
+        error: 'File too large. Maximum size is 2GB.' 
       }, { status: 400 });
     }
 
@@ -45,9 +56,40 @@ export async function POST(request: NextRequest) {
     const buffer = Buffer.from(await file.arrayBuffer());
     await fs.writeFile(filePath, buffer);
 
-    // Get video metadata using FFmpeg
-    const metadata = await getVideoMetadata(filePath);
+    // Extract video metadata using FFmpeg (if available)
+    let metadata: VideoMetadata = {
+      duration: 0,
+      resolution: 'Unknown',
+      fps: 0,
+      bitrate: 0
+    };
 
+    try {
+      // Check if FFmpeg is available
+      await execPromise('ffmpeg -version');
+      
+      // Extract metadata using ffprobe
+      const { stdout } = await execPromise(
+        `ffprobe -v quiet -print_format json -show_format -show_streams "${filePath}"`
+      );
+      
+      const probeData = JSON.parse(stdout);
+      const videoStream = probeData.streams.find((stream: any) => stream.codec_type === 'video');
+      const format = probeData.format;
+      
+      metadata = {
+        duration: Math.round(parseFloat(format.duration || '0')),
+        resolution: videoStream ? `${videoStream.width}x${videoStream.height}` : 'Unknown',
+        fps: videoStream ? eval(videoStream.avg_frame_rate || '0') : 0,
+        bitrate: Math.round(parseFloat(format.bit_rate || '0') / 1000)
+      };
+    } catch (ffmpegError: any) {
+      console.warn('FFmpeg not available, using default metadata:', ffmpegError.message || ffmpegError);
+      // FFmpeg not available, use default values
+      // This is not an error condition, just a limitation
+    }
+
+    // Return success response with metadata
     return NextResponse.json({
       success: true,
       data: {
@@ -71,33 +113,4 @@ export async function POST(request: NextRequest) {
       { status: 500 }
     );
   }
-}
-
-async function getVideoMetadata(filePath: string) {
-  const ffmpeg = require('fluent-ffmpeg');
-  
-  return new Promise((resolve, reject) => {
-    ffmpeg.ffprobe(filePath, (err: any, metadata: any) => {
-      if (err) {
-        console.error('FFprobe error:', err);
-        resolve({
-          duration: 0,
-          resolution: '1920x1080',
-          fps: 30,
-          bitrate: 0
-        });
-        return;
-      }
-
-      const videoStream = metadata.streams.find((s: any) => s.codec_type === 'video');
-      const audioStream = metadata.streams.find((s: any) => s.codec_type === 'audio');
-      
-      resolve({
-        duration: metadata.format.duration || 0,
-        resolution: videoStream ? `${videoStream.width}x${videoStream.height}` : '1920x1080',
-        fps: videoStream ? eval(videoStream.r_frame_rate) : 30,
-        bitrate: metadata.format.bit_rate || 0
-      });
-    });
-  });
 }

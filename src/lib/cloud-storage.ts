@@ -184,9 +184,12 @@ export class CloudStorageManager {
     isPublic: boolean,
     cacheControl: string
   ): Promise<UploadResult> {
+    // Convert cacheControl to number (assuming it's in seconds)
+    const cacheControlSeconds = parseInt(cacheControl.replace(/\D/g, '')) || 31536000;
+    
     const blob = await put(blobPath, fileBuffer, {
-      access: isPublic ? 'public' : 'private',
-      cacheControlMaxAge: cacheControl
+      access: 'public', // Vercel Blob currently only supports 'public'
+      cacheControlMaxAge: cacheControlSeconds
     });
 
     return {
@@ -274,7 +277,7 @@ export class CloudStorageManager {
 }
 
 // Utility functions
-export async function generateUniqueFilename(originalName: string): string {
+export async function generateUniqueFilename(originalName: string): Promise<string> {
   const timestamp = Date.now();
   const random = Math.random().toString(36).substring(2, 8);
   const extension = path.extname(originalName);

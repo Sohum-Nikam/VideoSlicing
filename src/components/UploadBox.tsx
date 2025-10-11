@@ -56,6 +56,7 @@ export default function UploadBox({ onUpload, isUploading }: UploadBoxProps) {
         size: file.size,
         type: file.type,
         url,
+        file, // Pass the actual File object
       };
 
       // Complete upload

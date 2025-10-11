@@ -45,4 +45,5 @@ export interface UploadedFile {
   size: number;
   type: string;
   url: string;
+  file?: File; // Add optional File object
 }

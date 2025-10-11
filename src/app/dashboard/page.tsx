@@ -12,7 +12,8 @@ import {
   Filter,
   Search,
   Plus,
-  MoreHorizontal
+  MoreHorizontal,
+  Scissors
 } from 'lucide-react';
 import Link from 'next/link';
 

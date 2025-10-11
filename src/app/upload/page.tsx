@@ -24,13 +24,49 @@ export default function UploadPage() {
   const [analysis, setAnalysis] = useState<VideoAnalysis | null>(null);
   const [powerWords, setPowerWords] = useState<any[]>([]);
   const [heatmapData, setHeatmapData] = useState<any[]>([]);
+  const [serverFilePath, setServerFilePath] = useState<string>(''); // Store server file path
 
   const handleUpload = async (file: UploadedFile) => {
     setUploadedFile(file);
     setIsUploading(true);
     
     try {
-      // Step 1: Upload file
+      // Step 1: Upload file to server
+      setProcessingStatus({
+        stage: 'uploading',
+        progress: 50,
+        message: 'Uploading video to server...'
+      });
+
+      // Create FormData for file upload
+      const formData = new FormData();
+      
+      // Use the actual File object if available, otherwise create from URL
+      if (file.file) {
+        // Use the actual File object directly
+        formData.append('video', file.file);
+      } else {
+        // Fallback: Convert the client-side file to a Blob (less reliable)
+        const response = await fetch(file.url);
+        const blob = await response.blob();
+        const serverFile = new File([blob], file.name, { type: file.type });
+        formData.append('video', serverFile);
+      }
+
+      // Upload to server API
+      const uploadResponse = await fetch('/api/upload', {
+        method: 'POST',
+        body: formData
+      });
+
+      if (!uploadResponse.ok) {
+        const errorData = await uploadResponse.json();
+        throw new Error(errorData.error || 'Upload failed');
+      }
+
+      const uploadResult = await uploadResponse.json();
+      setServerFilePath(uploadResult.data.filePath); // Store the server file path
+
       setProcessingStatus({
         stage: 'uploading',
         progress: 100,
@@ -55,16 +91,19 @@ export default function UploadPage() {
         });
       }, 3000);
 
-      // Simulate API calls
-      const response = await fetch('/api/transcribe', {
+      // Call transcribe API
+      const transcribeResponse = await fetch('/api/transcribe', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ filePath: file.url })
+        body: JSON.stringify({ filePath: uploadResult.data.filePath })
       });
 
-      if (!response.ok) throw new Error('Transcription failed');
+      if (!transcribeResponse.ok) {
+        const errorData = await transcribeResponse.json();
+        throw new Error(errorData.error || 'Transcription failed');
+      }
 
-      const transcribeResult = await response.json();
+      const transcribeResult = await transcribeResponse.json();
       
       const powerWordsResponse = await fetch('/api/powerwords', {
         method: 'POST',
@@ -75,7 +114,10 @@ export default function UploadPage() {
         })
       });
 
-      if (!powerWordsResponse.ok) throw new Error('Power words analysis failed');
+      if (!powerWordsResponse.ok) {
+        const errorData = await powerWordsResponse.json();
+        throw new Error(errorData.error || 'Power words analysis failed');
+      }
 
       const powerWordsResult = await powerWordsResponse.json();
       
@@ -100,12 +142,12 @@ export default function UploadPage() {
         setIsUploading(false);
       }, 2000);
 
-    } catch (error) {
+    } catch (error: any) {
       console.error('Upload error:', error);
       setProcessingStatus({
         stage: 'error',
         progress: 0,
-        message: 'Failed to analyze video. Please try again.'
+        message: error.message || 'Failed to analyze video. Please try again.'
       });
       setIsUploading(false);
     }
@@ -125,7 +167,7 @@ export default function UploadPage() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          filePath: uploadedFile?.url,
+          filePath: serverFilePath, // Use the stored server file path
           captions: analysis.captions,
           powerWords: analysis.powerWords,
           shortDuration: config.duration,
@@ -136,7 +178,10 @@ export default function UploadPage() {
         }),
       });
 
-      if (!response.ok) throw new Error('Generation failed');
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.error || 'Generation failed');
+      }
 
       const result = await response.json();
 
@@ -151,12 +196,12 @@ export default function UploadPage() {
         window.location.href = '/results';
       }, 2000);
 
-    } catch (error) {
+    } catch (error: any) {
       console.error('Generation error:', error);
       setProcessingStatus({
         stage: 'error',
         progress: 0,
-        message: 'Failed to generate shorts. Please try again.'
+        message: error.message || 'Failed to generate shorts. Please try again.'
       });
     }
   };

@@ -16,6 +16,20 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 
+// Deterministic random number generator
+function seededRandom(seed: number) {
+  const x = Math.sin(seed) * 10000;
+  return x - Math.floor(x);
+}
+
+// Pre-calculated particle positions to avoid hydration mismatches
+const particlePositions = Array.from({ length: 50 }, (_, i) => ({
+  left: seededRandom(i * 10) * 100,
+  top: seededRandom(i * 20 + 1) * 100,
+  delay: seededRandom(i * 30 + 2) * 2,
+  duration: 3 + seededRandom(i * 40 + 3) * 2
+}));
+
 export default function Home() {
   const features = [
     {
@@ -56,7 +70,7 @@ export default function Home() {
         
         {/* Floating Particles */}
         <div className="absolute inset-0 overflow-hidden">
-          {[...Array(50)].map((_, i) => (
+          {particlePositions.map((pos, i) => (
             <motion.div
               key={i}
               className="absolute w-1 h-1 bg-white/20 rounded-full"
@@ -66,14 +80,14 @@ export default function Home() {
                 opacity: [0, 1, 0],
               }}
               transition={{
-                duration: 3 + Math.random() * 2,
+                duration: pos.duration,
                 repeat: Infinity,
-                delay: Math.random() * 2,
+                delay: pos.delay,
                 ease: "easeInOut"
               }}
               style={{
-                left: `${Math.random() * 100}%`,
-                top: `${Math.random() * 100}%`,
+                left: `${pos.left}%`,
+                top: `${pos.top}%`,
               }}
             />
           ))}
